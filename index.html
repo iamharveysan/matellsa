@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NFTs Mattelsa — Simulador de Prendas Digitales</title>
+<meta name="description" content="Simulador educativo local de NFTs para prendas (Hombre, Mujer, Gorras). VIP, descuentos, prendas para avatar, edición limitada. 100% local."/>
+<style>
+  /* Estilo minimalista / inspirado en mattelsa */
+  :root{
+    --bg:#ffffff;
+    --ink:#0b1220;
+    --muted:#6b7280;
+    --accent:#111827;
+    --card:#ffffff;
+    --line:#e6e6e8;
+    --success:#059669;
+    --danger:#b91c1c;
+    --glass: rgba(15,23,42,0.03);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+  header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px}
+  header h1{font-size:18px;margin:0}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  .wrap{max-width:1100px;margin:20px auto;padding:16px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .btn{background:var(--accent);color:#fff;padding:8px 12px;border-radius:8px;border:none;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--line)}
+  .grid{display:grid;grid-template-columns:1fr 380px;gap:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .product{border:1px solid var(--line);border-radius:10px;padding:10px;background:linear-gradient(180deg,var(--glass),transparent);display:flex;flex-direction:column;gap:8px}
+  .product .preview{height:160px;background:#f8f9fb;border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+  .product img{max-width:100%;max-height:100%;object-fit:contain}
+  .product h4{margin:0;font-size:14px}
+  .muted{color:var(--muted);font-size:13px}
+  label{font-size:13px;color:var(--muted)}
+  input,select{padding:8px;border-radius:8px;border:1px solid var(--line);font-size:14px}
+  .row{display:flex;gap:8px;align-items:center}
+  .mono{font-family:ui-monospace, monospace;font-size:12px}
+  .pill{display:inline-block;padding:6px 10px;border-radius:999px;background:#f1f5f9;border:1px solid var(--line);font-size:13px}
+  .vip{background:linear-gradient(90deg,#222,#444);color:#fff}
+  .disabled{opacity:.5;pointer-events:none}
+  /* simple 3D-ish avatar preview */
+  .avatar-stage{width:120px;height:180px;border-radius:10px;background:linear-gradient(180deg,#fff,#f3f4f6);display:flex;align-items:center;justify-content:center;perspective:800px}
+  .avatar{width:90px;height:140px;background:#111;border-radius:10px;color:#fff;display:flex;align-items:center;justify-content:center;transform-style:preserve-3d;transition:transform .6s}
+  .avatar.rotate{transform:rotateY(20deg) rotateX(4deg)}
+  .small{font-size:12px}
+  footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+  /* responsive */
+  @media (max-width:900px){ .grid{grid-template-columns:1fr} .avatar-stage{margin:0 auto} }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;flex-direction:column">
+    <h1>NFTs Mattelsa — Prendas Digitales (Simulador)</h1>
+    <p>Simulación local: VIP, prendas para avatar, descuentos y coleccionables de edición limitada.</p>
+  </div>
+</header>
+
+<div class="wrap" role="main">
+
+  <!-- Controles principales -->
+  <div class="toolbar" aria-label="Controles principales">
+    <label class="row"><span class="muted">Usuario:</span>
+      <select id="userSelect" aria-label="Seleccionar usuario"></select>
+    </label>
+
+    <label class="row"><span class="muted">Colección:</span>
+      <select id="collectionSelect" aria-label="Seleccionar colección">
+        <option value="hombre">Hombre</option>
+        <option value="mujer">Mujer</option>
+        <option value="gorras">Gorras</option>
+        <option value="vip">VIP (ed. limitada)</option>
+      </select>
+    </label>
+
+    <button class="btn" id="mintBtn">Mintear NFT</button>
+    <button class="btn ghost" id="importBtn">Importar/Restaurar</button>
+    <button class="btn ghost" id="exportBtn">Exportar JSON</button>
+  </div>
+
+  <div class="grid">
+
+    <!-- Izquierda: catálogo / interacciones -->
+    <div>
+      <div class="card" aria-live="polite">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0">Catálogo digital — Prendas y coleccionables</h3>
+          <div class="muted small">Edición limitada simulada • 100% local</div>
+        </div>
+        <p class="muted small" style="margin-top:6px">Escoge una colección y mintea items para pruebas. Algunos NFTs activan acceso VIP o descuentos.</p>
+
+        <div style="margin-top:12px" id="catalogArea" class="catalog" aria-live="polite"></div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="margin:0">Acciones / Detalle NFT seleccionado</h3>
+        <div style="margin-top:10px" id="nftDetail">Selecciona un NFT del catálogo para ver detalles.</div>
+      </div>
+
+    </div>
+
+    <!-- Derecha: wallet, avatar y KPI -->
+    <aside>
+      <div class="card">
+        <h3 style="margin:0">Wallet del usuario</h3>
+        <div id="walletInfo" style="margin-top:10px" class="muted"></div>
+
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ghost" id="viewMyNFTs">Mis NFTs</button>
+          <button class="btn ghost" id="useDiscountBtn">Usar descuento (simulado)</button>
+          <button class="btn" id="enterVIPBtn">Entrar a zona VIP</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;text-align:center">
+        <h4 style="margin:0">Avatar interactivo</h4>
+        <div style="margin-top:10px" class="avatar-stage" aria-hidden="false">
+          <div id="avatar" class="avatar" role="img" aria-label="Vista previa del avatar">AV</div>
+        </div>
+        <p class="muted small" style="margin-top:8px">Arrastra un NFT sobre el avatar o haz click en "Aplicar" en el detalle para vestirlo.</p>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h4 style="margin:0">Indicadores</h4>
+        <div style="margin-top:8px">
+          <div class="row"><span class="pill">Total NFTs: <span id="totalNfts" class="mono">0</span></span></div>
+          <div class="row" style="margin-top:8px"><span class="pill vip">VIPs en circulación: <span id="vipCount" class="mono">0</span></span></div>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+
+  <footer>
+    <div class="muted">Simulación educativa local — No es una blockchain real. No uses datos sensibles.</div>
+  </footer>
+
+</div>
+
+<!-- Templates y scripts -->
+<script>
+/*
+  NFT Campus Simulador (adaptado a mattelsa)
+  - 100% local, guarda en localStorage bajo key NFT_MATTELSA_SIM
+  - Genera tokenId, uuid v4, y huella SHA-256 de metadatos
+  - Contiene colecciones: hombre, mujer, gorras, vip (ed. limitada)
+  - VIP tiene stock controlado y desbloquea zona VIP y descuentos
+  - Prendas digitales contienen metadatos JSON descargables
+  - QR para cada NFT (canvas -> dataURL)
+*/
+
+/* ---------- Config y datos seed ---------- */
+const STORAGE_KEY = "NFT_MATTELSA_SIM_v1";
+const USERS_SEED = [
+  {id:"U1", name:"Test User 1"},
+  {id:"U2", name:"Test User 2"},
+  {id:"U3", name:"Invitado"}
+];
+
+const COLLECTIONS = {
+  hombre: {label:"Hombre", img:"", defaultPrice:0, supply:9999},
+  mujer: {label:"Mujer", img:"", defaultPrice:0, supply:9999},
+  gorras: {label:"Gorras", img:"", defaultPrice:0, supply:9999},
+  vip: {label:"VIP Edición Limitada", img:"", defaultPrice:0, supply:10, isVIP:true}
+};
+
+let state = {
+  users: [],
+  nfts: [], // cada nft: {tokenId, uuid, ownerId, collection, name, metaHash, issuedAt, edition, uri}
+  nextId: 1
+};
+
+/* ---------- Utilidades: UUIDv4 y SHA-256 ---------- */
+function uuidv4(){
+  // simple uuid v4
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c=>{
+    const r = Math.random()*16|0, v = c==='x'? r: (r&0x3|0x8);
+    return v.toString(16);
+  });
+}
+
+async function sha256Hex(message){
+  const m = new TextEncoder().encode(message);
+  const hash = await crypto.subtle.digest('SHA-256', m);
+  const hex = Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  return hex;
+}
+
+/* ---------- Persistencia ---------- */
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function loadState(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(raw){
+    try{ state = JSON.parse(raw); }catch(e){ console.warn("State parse error", e); }
+  } else {
+    // init
+    state.users = USERS_SEED.map(u=>({...u, wallet:{credits:0}}));
+    state.nfts = [];
+    state.nextId = 1;
+    saveState();
+  }
+}
+
+/* ---------- UI mounts ---------- */
+const userSelect = document.getElementById('userSelect');
+const collectionSelect = document.getElementById('collectionSelect');
+const catalogArea = document.getElementById('catalogArea');
+const walletInfo = document.getElementById('walletInfo');
+const totalNfts = document.getElementById('totalNfts');
+const vipCount = document.getElementById('vipCount');
+const nftDetail = document.getElementById('nftDetail');
+const avatarEl = document.getElementById('avatar');
+
+function mountUsers(){
+  userSelect.innerHTML = state.users.map(u=>`<option value="${u.id}">${u.name}</option>`).join('');
+}
+
+function renderCatalog(){
+  // show sample items + minted items
+  const col = collectionSelect.value;
+  // library of sample designs per collection
+  const samples = [
+    {name:`Camiseta Minimal ${col}`, code:`${col.toUpperCase()}-TSHIRT-${Math.floor(Math.random()*999)}`, img:null},
+    {name:`Prenda Digital ${col}`, code:`${col.toUpperCase()}-DIGI-${Math.floor(Math.random()*999)}`, img:null},
+    {name:`Edición Coleccionista ${col}`, code:`${col.toUpperCase()}-COL-${Math.floor(Math.random()*999)}`, img:null}
+  ];
+  // also show minted NFTs from state filtered by collection
+  const minted = state.nfts.filter(n=>n.collection===col);
+  catalogArea.innerHTML = '';
+
+  // show samples as "minteables" (preview)
+  for(const s of samples){
+    const div = document.createElement('div'); div.className='product'; div.tabIndex=0;
+    div.innerHTML = `
+      <div class="preview" aria-hidden="true">
+        <div style="text-align:center">
+          <div style="font-weight:600">${s.name}</div>
+          <div class="muted small">${s.code}</div>
+        </div>
+      </div>
+      <div>
+        <h4>${s.name}</h4>
+        <div class="muted small">Colección: ${col}</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn" data-action="mint-sample">Mintear</button>
+        <button class="btn ghost" data-action="info">Info</button>
+      </div>
+    `;
+    // handlers
+    div.querySelector('[data-action="mint-sample"]').addEventListener('click', ()=>mintSample(s));
+    div.querySelector('[data-action="info"]').addEventListener('click', ()=>showSampleInfo(s));
+    catalogArea.appendChild(div);
+  }
+
+  // show minted items
+  if(minted.length){
+    for(const n of minted.slice().reverse()){
+      const div = document.createElement('div'); div.className='product';
+      div.innerHTML = `
+        <div class="preview"><img alt="${n.name}" src="${n.preview||''}" /></div>
+        <div><h4>${n.name}</h4><div class="muted small">${n.tokenId} • ${n.ownerId}</div></div>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button class="btn" data-token="${n.tokenId}" data-action="view">Ver</button>
+          <button class="btn ghost" data-token="${n.tokenId}" data-action="transfer">Transferir</button>
+        </div>
+      `;
+      div.querySelector('[data-action="view"]').addEventListener('click', ()=>selectNFT(n.tokenId));
+      div.querySelector('[data-action="transfer"]').addEventListener('click', ()=>transferPrompt(n.tokenId));
+      catalogArea.appendChild(div);
+    }
+  }
+}
+
+/* ---------- Minting y metadatos ---------- */
+async function mintSample(sample){
+  const userId = userSelect.value;
+  const col = collectionSelect.value;
+  // enforce VIP supply
+  if(COLLECTIONS[col].isVIP){
+    const mintedVIP = state.nfts.filter(n=>n.collection==='vip').length;
+    if(mintedVIP >= COLLECTIONS.vip.supply){
+      alert("Edición VIP agotada.");
+      return;
+    }
+  }
+
+  // create metadata
+  const uuid = uuidv4();
+  const tokenId = `NFT${String(state.nextId).padStart(4,'0')}`;
+  const name = sample.name + (Math.random()<0.2 ? " — Lucky Drop" : "");
+  const meta = {
+    name,
+    description: `Prenda digital ${name} — Colección ${col}`,
+    collection: col,
+    designer: "Mattelsa (simulado)",
+    attributes: [
+      {trait_type:"tipo", value: col},
+      {trait_type:"edition", value: COLLECTIONS[col].isVIP ? "VIP" : "standard"},
+      {trait_type:"rarity", value: Math.random()<0.05 ? "legendary" : (Math.random()<0.2 ? "rare" : "common")}
+    ],
+    image: null // podría ser dataURL
+  };
+  const metaStr = JSON.stringify(meta);
+  const metaHash = await sha256Hex(metaStr + uuid + Date.now());
+  const issuedAt = new Date().toISOString();
+  const nft = {
+    tokenId, uuid, ownerId: userId, collection: col, name, meta, metaHash, issuedAt,
+    edition: COLLECTIONS[col].isVIP ? `VIP-${mintedCountFor(col)+1}` : `STD-${state.nextId}`,
+    preview: generatePlaceholderDataURL(name)
+  };
+  state.nfts.push(nft);
+  state.nextId++;
+  saveState();
+  renderAll();
+  alert(`NFT minteado localmente: ${tokenId}\nHash: ${metaHash.slice(0,12)}...`);
+  // auto select
+  selectNFT(tokenId);
+}
+
+/* small helper to count minted of a collection */
+function mintedCountFor(collection){ return state.nfts.filter(n=>n.collection===collection).length; }
+
+/* Placeholder image generator (canvas) */
+function generatePlaceholderDataURL(text){
+  const c = document.createElement('canvas'); c.width=600; c.height=600;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f8fafc'; ctx.fillRect(0,0,c.width,c.height);
+  ctx.fillStyle = '#111'; ctx.font='bold 36px sans-serif'; ctx.textAlign='center';
+  ctx.fillText(text, c.width/2, c.height/2);
+  return c.toDataURL();
+}
+
+/* ---------- UI interactions y detalle NFT ---------- */
+function showSampleInfo(sample){
+  nftDetail.innerHTML = `
+    <div class="muted">Muestra: <strong>${sample.name}</strong></div>
+    <div style="margin-top:8px" class="muted small">Código: ${sample.code}</div>
+    <div style="margin-top:8px">
+      <button class="btn" onclick="mintSample(${JSON.stringify(sample)})">Mintear esta muestra</button>
+    </div>
+  `;
+}
+
+function selectNFT(tokenId){
+  const nft = state.nfts.find(n=>n.tokenId===tokenId);
+  if(!nft) return;
+  nftDetail.innerHTML = `
+    <div style="display:flex;gap:12px;align-items:center">
+      <div style="width:120px"><img alt="${nft.name}" src="${nft.preview}" style="width:100%;border-radius:8px" /></div>
+      <div style="flex:1">
+        <div style="display:flex;justify-content:space-between;align-items:start">
+          <div>
+            <h4 style="margin:0">${nft.name}</h4>
+            <div class="muted small">${nft.tokenId} • ${nft.collection}</div>
+            <div style="margin-top:8px" class="muted small">Emitido: ${new Date(nft.issuedAt).toLocaleString()}</div>
+          </div>
+          <div class="mono small">#${nft.uuid.split('-')[0]}</div>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <button class="btn" id="applyBtn">Aplicar al avatar</button>
+          <button class="btn ghost" id="downloadMetaBtn">Descargar JSON</button>
+          <button class="btn ghost" id="qrBtn">Mostrar QR</button>
+        </div>
+        <div id="detailMisc" style="margin-top:8px"></div>
+      </div>
+    </div>
+  `;
+  document.getElementById('applyBtn').addEventListener('click', ()=>applyToAvatar(nft.tokenId));
+  document.getElementById('downloadMetaBtn').addEventListener('click', ()=>downloadMetadata(nft.tokenId));
+  document.getElementById('qrBtn').addEventListener('click', ()=>showQR(nft.tokenId));
+}
+
+function applyToAvatar(tokenId){
+  const nft = state.nfts.find(n=>n.tokenId===tokenId);
+  if(!nft) return;
+  // Simula la aplicación: cambia color/texto del avatar
+  avatarEl.textContent = nft.collection.toUpperCase();
+  avatarEl.style.background = nft.collection==='vip' ? '#b45309' : '#111';
+  avatarEl.classList.add('rotate');
+  setTimeout(()=>avatarEl.classList.remove('rotate'),700);
+  // Give small reward if VIP
+  if(nft.collection==='vip' && currentUser()){
+    currentUser().wallet.credits += 10;
+    saveState();
+    renderWallet();
+    alert("Has aplicado un NFT VIP — desbloqueaste 10 créditos de demo.");
+  }
+}
+
+/* ---------- Transferir (simulado) ---------- */
+function transferPrompt(tokenId){
+  const nft = state.nfts.find(n=>n.tokenId===tokenId);
+  if(!nft) return alert("NFT no encontrado");
+  const to = prompt("Transferir a (ID de usuario). Ej: U1, U2", "");
+  if(!to) return;
+  const target = state.users.find(u=>u.id===to);
+  if(!target) return alert("Usuario destino no existe");
+  nft.ownerId = to;
+  saveState();
+  renderAll();
+  alert(`Transferencia simulada realizada: ${tokenId} -> ${to}`);
+}
+
+/* ---------- Descarga de metadatos JSON ---------- */
+function downloadMetadata(tokenId){
+  const nft = state.nfts.find(n=>n.tokenId===tokenId);
+  if(!nft) return;
+  const metaExport = {
+    tokenId: nft.tokenId,
+    uuid: nft.uuid,
+    collection: nft.collection,
+    name: nft.name,
+    meta: nft.meta,
+    metaHash: nft.metaHash,
+    issuedAt: nft.issuedAt
+  };
+  const blob = new Blob([JSON.stringify(metaExport, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${nft.tokenId}_metadata.json`; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ---------- QR (canvas) ---------- */
+function showQR(tokenId){
+  const nft = state.nfts.find(n=>n.tokenId===tokenId);
+  if(!nft) return;
+  // Build a small representation string
+  const payload = JSON.stringify({tokenId:nft.tokenId, uuid:nft.uuid, owner:nft.ownerId, collection:nft.collection});
+  // Use a tiny QR generator algorithm would be overkill; instead show a dataURL of text plus hash as "QR" placeholder
+  const c = document.createElement('canvas'); c.width=240; c.height=240; const ctx = c.getContext('2d');
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
+  ctx.fillStyle='#000'; ctx.font='10px monospace'; wrapText(ctx, payload, 10, 20, 220, 12);
+  ctx.fillStyle='#000'; ctx.fillText(nft.metaHash.slice(0,16), 10, c.height - 10);
+  const url = c.toDataURL();
+  // open in new window simple viewer
+  const w = window.open('');
+  w.document.title = `${tokenId} — QR (simulado)`;
+  w.document.body.style.margin='20px';
+  const img = w.document.createElement('img'); img.src = url; img.alt='QR simulado';
+  w.document.body.appendChild(img);
+  const p = w.document.createElement('p'); p.textContent = 'Este QR es una representación local. En producción usar librería QR.';
+  w.document.body.appendChild(p);
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+  const words = text.split(' ');
+  let line = '';
+  for(let n=0;n<words.length;n++){
+    const testLine = line + words[n] + ' ';
+    const metrics = ctx.measureText(testLine);
+    if(metrics.width > maxWidth && n>0){
+      ctx.fillText(line, x, y);
+      line = words[n] + ' ';
+      y += lineHeight;
+    } else {
+      line = testLine;
+    }
+  }
+  ctx.fillText(line, x, y);
+}
+
+/* ---------- VIP zone and discounts ---------- */
+function isUserVIP(userId){
+  return state.nfts.some(n=>n.ownerId===userId && n.collection==='vip');
+}
+
+/* Simula uso de descuento: si usuario tiene NFT con atributo rare/legendary le da 20% */
+function useDiscount(){
+  const user = currentUser();
+  if(!user) return alert("Selecciona usuario");
+  if(isUserVIP(user.id)){
+    alert("Acceso a zona VIP concedido. Aplicando descuento VIP del 30% (simulado).");
+    return;
+  }
+  // check rarities
+  const myNfts = state.nfts.filter(n => n.ownerId===user.id);
+  const hasRare = myNfts.some(n=> n.meta.attributes.some(a=>a.trait_type==='rarity' && (a.value==='rare' || a.value==='legendary')));
+  if(hasRare){
+    alert("Tienes NFT raro/legendario. Descuento 20% aplicado (simulado).");
+    return;
+  }
+  alert("No tienes NFTs que otorguen descuentos.");
+}
+
+/* ---------- Helpers y UI render general ---------- */
+function currentUser(){ return state.users.find(u=>u.id===userSelect.value); }
+
+function renderWallet(){
+  const u = currentUser();
+  if(!u) return;
+  const myNfts = state.nfts.filter(n=>n.ownerId===u.id);
+  walletInfo.innerHTML = `
+    <div><strong>${u.name}</strong></div>
+    <div class="muted">ID: ${u.id}</div>
+    <div style="margin-top:8px" class="muted small">NFTs en wallet: <span class="mono">${myNfts.length}</span></div>
+    <div style="margin-top:6px" class="muted small">Créditos demo: <span class="mono">${u.wallet.credits||0}</span></div>
+    <div style="margin-top:6px" class="muted small">VIP: <strong>${isUserVIP(u.id)?'Sí':'No'}</strong></div>
+  `;
+}
+
+function renderIndicators(){
+  totalNfts.textContent = state.nfts.length;
+  vipCount.textContent = state.nfts.filter(n=>n.collection==='vip').length;
+}
+
+function renderAll(){
+  mountUsers();
+  renderCatalog();
+  renderWallet();
+  renderIndicators();
+}
+
+/* ---------- Export / Import ---------- */
+function exportState(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'nft_mattelsa_state.json'; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function importState(){
+  const inp = document.createElement('input'); inp.type='file'; inp.accept='application/json';
+  inp.onchange = e=>{
+    const f = e.target.files[0];
+    if(!f) return;
+    const reader = new FileReader();
+    reader.onload = ev=>{
+      try{
+        const parsed = JSON.parse(ev.target.result);
+        if(parsed && parsed.users && parsed.nfts){
+          state = parsed;
+          saveState();
+          renderAll();
+          alert("Estado importado correctamente.");
+        } else alert("Archivo no válido.");
+      }catch(err){ alert("Error parseando archivo: "+err.message); }
+    };
+    reader.readAsText(f);
+  };
+  inp.click();
+}
+
+/* ---------- Event handlers ---------- */
+document.getElementById('mintBtn').addEventListener('click', ()=> {
+  // mint a default sample of current collection
+  mintSample({name:`Drop ${collectionSelect.value.toUpperCase()}`, code:`AUTO-${Date.now()}`});
+});
+document.getElementById('exportBtn').addEventListener('click', exportState);
+document.getElementById('importBtn').addEventListener('click', importState);
+document.getElementById('viewMyNFTs').addEventListener('click', ()=> {
+  const u = currentUser();
+  if(!u) return alert("Selecciona usuario");
+  const my = state.nfts.filter(n=>n.ownerId===u.id);
+  if(!my.length) return alert("No tienes NFTs.");
+  // show simple list
+  let html = '<ul>';
+  my.forEach(n=> html += `<li>${n.tokenId} — ${n.name} (${n.collection}) <button data-token="${n.tokenId}" class="applySmall">Aplicar</button></li>`);
+  html += '</ul>';
+  const w = window.open('','myNFTs','width=420,height=600');
+  w.document.title = `${u.name} — Mis NFTs`;
+  w.document.body.innerHTML = `<h3>Mis NFTs</h3>${html}`;
+  w.document.querySelectorAll('.applySmall').forEach(btn=>{
+    btn.addEventListener('click', ()=> {
+      const tok = btn.getAttribute('data-token');
+      applyToAvatar(tok);
+    });
+  });
+});
+document.getElementById('useDiscountBtn').addEventListener('click', useDiscount);
+document.getElementById('enterVIPBtn').addEventListener('click', ()=>{
+  const u = currentUser();
+  if(!u) return alert("Selecciona usuario");
+  if(isUserVIP(u.id)) alert("Bienvenido a la zona VIP (simulada). Aquí podrías ver drops exclusivos y experiencias interactivas.");
+  else alert("Acceso denegado. Consigue un NFT VIP para entrar.");
+});
+userSelect.addEventListener('change', ()=>{ renderWallet(); renderCatalog(); });
+
+/* ---------- Init ---------- */
+loadState();
+renderAll();
+
+/* ---------- Small safety & notes ---------- */
+/* Este simulador NO está conectado a redes ni procesa pagos. Todos los NFTs son objetos JSON locales.
+   Para usar en un aula: copia el archivo, abre en un navegador moderno (Chrome/Edge/Firefox) y prueba minting y transferencias.
+*/
+</script>
+</body>
+</html>
